@@ -171,9 +171,24 @@ cartRouter.post("/items", async (req, res) => {
 
     const cart = await getOrCreateCart(userId);
 
+    // Enforce one restaurant per cart.
+    const existingRestaurantId = cart.items.find(
+      item => item.restaurantId !== dish.restaurant_id
+    )?.restaurantId;
+
+    if (existingRestaurantId) {
+      return res.status(409).json({
+        error: "Your cart contains items from another restaurant.",
+        message: `Please clear your cart before adding dishes from ${restaurant.name}.`,
+        currentRestaurantId: existingRestaurantId,
+        requestedRestaurantId: dish.restaurant_id
+      });
+    }
+
     const existingIndex = cart.items.findIndex(
       item => item.dishId === dish.id
     );
+
 
     if (existingIndex >= 0) {
       const newQuantity =

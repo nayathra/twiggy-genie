@@ -1,4 +1,4 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
@@ -12,6 +12,7 @@ import { cartRouter } from "./routes/cart.js";
 import { ordersRouter } from "./routes/orders.js";
 import { restaurantsRouter } from "./routes/restaurants.js";
 import { orderLifecycleRouter } from "./routes/orderLifecycle.js";
+import { chatRouter } from "./routes/chat.js";
 
 import { requireAuth } from "./middleware/auth.js";
 
@@ -54,6 +55,7 @@ app.use("/api/restaurants", restaurantsRouter);
 // Register lifecycle routes before the general order routes.
 app.use("/api/orders", orderLifecycleRouter);
 app.use("/api/orders", ordersRouter);
+app.use("/api/chat", chatRouter);
 
 app.get("/api/me", requireAuth, (_req, res) => {
   return res.json({

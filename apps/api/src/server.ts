@@ -9,6 +9,7 @@ import { authRouter } from "./routes/auth.js";
 import { cartRouter } from "./routes/cart.js";
 import { ordersRouter } from "./routes/orders.js";
 import { requireAuth } from "./middleware/auth.js";
+import { restaurantsRouter } from "./routes/restaurants.js";
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use("/api/eval", evalRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/cart", cartRouter);
 app.use("/api/orders", ordersRouter);
+app.use("/api/restaurants", restaurantsRouter);
 
 app.get("/api/me", requireAuth, (_req, res) => {
   return res.json({

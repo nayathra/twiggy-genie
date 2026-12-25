@@ -371,11 +371,13 @@ function App() {
     setToken(result.token);
     setError("");
   }
+  async function sendChatMessage(
+    event?: FormEvent<HTMLFormElement>,
+    overrideMessage?: string
+  ) {
+    event?.preventDefault();
 
-  async function sendChatMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const message = chatInput.trim();
+    const message = (overrideMessage ?? chatInput).trim();
     if (!message || chatBusy) return;
 
     const timestamp = Date.now();
@@ -485,6 +487,15 @@ function App() {
     } finally {
       setChatBusy(false);
     }
+  }
+
+  function handleCheckout() {
+    setActiveView("chat");
+
+    void sendChatMessage(
+      undefined,
+      "Proceed to checkout and generate an order preview using preview_order. Show the restaurant, items, quantities and total. Do not place the order."
+    );
   }
 
   async function confirmPendingOrder() {
@@ -1158,15 +1169,16 @@ function App() {
             <strong>{money(cart?.total ?? 0)}</strong>
           </div>
 
-          <button
-            className="checkout-placeholder"
-            disabled={!cartItems.length}
-            onClick={() => setActiveView("chat")}
-          >
-            <Sparkles size={17}/>
-            Order with Genie
-            <span className="coming-soon">GO</span>
-          </button>
+         <button
+  type="button"
+  className="checkout-placeholder"
+  disabled={!cartItems.length || chatBusy}
+  onClick={handleCheckout}
+>
+  <Sparkles size={17}/>
+  Order with Genie
+  <span className="coming-soon">GO</span>
+</button>
 
           <p className="cart-footnote">
             You'll review and approve the complete order before placement.

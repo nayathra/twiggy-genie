@@ -1,4 +1,4 @@
-﻿
+
 import { Router, type Request } from "express";
 import { GoogleGenAI } from "@google/genai";
 import {
@@ -482,6 +482,9 @@ const handleChat = async (
       Boolean(dishIdMatch) &&
       /\b(add|put|include)\b/i.test(message);
 
+    const isCheckoutRequest =
+      /\b(checkout|order preview|preview order|review order|proceed to checkout)\b/i.test(message);
+
     const isViewCartRequest =
       /\b(view|show|check|see|display)\b/i.test(message) &&
       /\b(cart|basket)\b/i.test(message);
@@ -489,7 +492,10 @@ const handleChat = async (
     let deterministicToolName: string | null = null;
     let deterministicToolArgs: JsonRecord = {};
 
-    if (isMenuRequest) {
+    if (isCheckoutRequest) {
+      deterministicToolName = "preview_order";
+      deterministicToolArgs = {};
+    } else if (isMenuRequest) {
       deterministicToolName = "get_menu";
       deterministicToolArgs = {
         restaurantId: restaurantIdMatch![0].toUpperCase()
@@ -564,42 +570,78 @@ const handleChat = async (
         return;
       }
 
-      let deterministicReply = "";
+      let directToolReply = "";
 
       if (toolName === "get_menu") {
-        deterministicReply =
-          `Here is the menu information for ${deterministicToolArgs.restaurantId}:\n\n` +
-          "```json\n" +
-          JSON.stringify(parsedResult, null, 2) +
-          "\n```";
+        const data = isRecord(parsedResult) ? parsedResult : {};
+        const restaurant = isRecord(data.restaurant) ? data.restaurant : {};
+        const allDishes = Array.isArray(data.dishes)
+          ? data.dishes.filter(isRecord)
+          : [];
+
+        const wantsNonVeg =
+          /\b(non[- ]?veg|non[- ]?vegetarian)\b/i.test(message);
+        const wantsVeg =
+          !wantsNonVeg && /\b(veg|vegetarian)\b/i.test(message);
+
+        const priceMatch = message.match(
+          /\b(?:under|below|less than|maximum|max)\s*(?:₹|rs\.?\s*)?(\d+)/i
+        );
+        const maxPrice = priceMatch ? Number(priceMatch[1]) : null;
+
+        const matchingDishes = allDishes.filter(dish =>
+          dish.eligible !== false &&
+          (!wantsVeg || dish.veg_type === "veg") &&
+          (!wantsNonVeg || dish.veg_type === "nonveg") &&
+          (maxPrice === null ||
+            (typeof dish.price === "number" && dish.price < maxPrice))
+        );
+
+        const restaurantName =
+          typeof restaurant.name === "string"
+            ? restaurant.name
+            : String(deterministicToolArgs.restaurantId);
+
+        directToolReply =
+          `## Menu: ${restaurantName}\n\n` +
+          matchingDishes.map(dish =>
+            `- **${String(dish.name ?? "Unnamed dish")}** (${String(dish.id ?? "ID unavailable")}) ? ?${String(dish.price ?? "N/A")}`
+          ).join("\n");
       } else if (toolName === "add_to_cart") {
-        deterministicReply =
-          `Successfully added ${deterministicToolArgs.dishId} ` +
-          `to your cart (quantity: ${deterministicToolArgs.quantity}).\n\n` +
-          "Updated cart:\n\n" +
-          "```json\n" +
-          JSON.stringify(parsedResult, null, 2) +
-          "\n```";
+        directToolReply =
+          `Successfully added ${deterministicToolArgs.dishId} to your cart.`;
+      } else if (toolName === "preview_order") {
+        directToolReply =
+          "Your order preview is ready. Review the order details before confirming placement.";
       } else {
-        deterministicReply =
-          "Here is your current cart:\n\n" +
-          "```json\n" +
+        directToolReply =
+          "Here is your current cart:\n\n```json\n" +
           JSON.stringify(parsedResult, null, 2) +
           "\n```";
       }
+
+      const deterministicPendingOrder =
+        toolName === "preview_order" &&
+        isRecord(parsedResult) &&
+        typeof parsedResult.confirmationId === "string"
+          ? {
+              confirmationId: parsedResult.confirmationId,
+              preview: parsedResult
+            }
+          : null;
 
       sessions.delete(sessionKey);
 
       const deterministicResponse = {
         sessionId: rawSessionId,
-        message: deterministicReply,
+        message: directToolReply,
         toolEvents: [toolEvent],
-        pendingOrder: null
+        pendingOrder: deterministicPendingOrder
       };
 
       if (streaming) {
         sendSse(res, "delta", {
-          text: deterministicReply
+          text: 	directToolReply
         });
 
         sendSse(res, "complete", deterministicResponse);

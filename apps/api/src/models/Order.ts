@@ -38,7 +38,13 @@ const orderSchema = new Schema({
       "DELIVERED",
       "CANCELLED"
     ],
-    default: "PLACED"
+    default: "PLACED",
+    index: true
+  },
+  statusUpdatedAt: {
+    type: Date,
+    default: Date.now,
+    required: true
   }
 }, {
   timestamps: true,
@@ -46,5 +52,6 @@ const orderSchema = new Schema({
 });
 
 orderSchema.index({ userId: 1, createdAt: -1 });
+orderSchema.index({ status: 1, statusUpdatedAt: 1 });
 
 export const Order = model("Order", orderSchema);

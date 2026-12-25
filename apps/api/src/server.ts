@@ -8,8 +8,10 @@ import { evalRouter } from "./routes/eval.js";
 import { authRouter } from "./routes/auth.js";
 import { cartRouter } from "./routes/cart.js";
 import { ordersRouter } from "./routes/orders.js";
-import { requireAuth } from "./middleware/auth.js";
 import { restaurantsRouter } from "./routes/restaurants.js";
+import { orderLifecycleRouter } from "./routes/orderLifecycle.js";
+import { requireAuth } from "./middleware/auth.js";
+import { startOrderSimulator } from "./services/orderSimulator.js";
 
 const app = express();
 
@@ -29,8 +31,11 @@ app.get("/health", (_req, res) => {
 app.use("/api/eval", evalRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/cart", cartRouter);
-app.use("/api/orders", ordersRouter);
 app.use("/api/restaurants", restaurantsRouter);
+
+// Register lifecycle routes before general order routes.
+app.use("/api/orders", orderLifecycleRouter);
+app.use("/api/orders", ordersRouter);
 
 app.get("/api/me", requireAuth, (_req, res) => {
   return res.json({
@@ -43,6 +48,8 @@ const PORT = Number(process.env.PORT) || 4000;
 
 async function startServer(): Promise<void> {
   await connectDatabase();
+
+  await startOrderSimulator();
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Twiggy API running at http://localhost:${PORT}`);

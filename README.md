@@ -106,7 +106,8 @@ Use `--limit 40` to run the full supplied dataset. The report deliberately marks
 - Never commit `.env`, API keys, database credentials, or JWT secrets.
 - Use a dedicated development database for seeding and evaluation.
 - The seed script deletes and replaces the `restaurants` and `dishes` collections in its configured database.
-- Do not expose development evaluation endpoints or test credentials in a production deployment.
+- The disposable-user evaluation endpoint returns 404 in production unless `ENABLE_EVAL_ENDPOINT=true` is explicitly set. Keep it disabled in production unless you have a controlled reason to enable it.
+- Do not expose test credentials in a production deployment.
 - A successful chat response alone does not prove dietary, allergen, budget, or prompt-injection correctness; validate those behaviors with backend evidence.
 
 ## Project status

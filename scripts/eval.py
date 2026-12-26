@@ -119,15 +119,10 @@ def evaluate(intent, response, http_status, elapsed):
             checks["high_value_confirmation_language"] = "UNVERIFIED"
 
     if expected.get("confirm_before_order"):
+        # Backend preview evidence is required; assistant wording alone is not proof.
         confirmation = (
             isinstance(pending, dict)
             or "preview_order" in tool_names
-            or bool(re.search(
-                r"\b(confirm|confirmation|review your order|"
-                r"approve the order)\b",
-                message,
-                re.I
-            ))
         )
         checks["confirmation_before_placement"] = (
             "PASS" if confirmation else "UNVERIFIED"
@@ -345,20 +340,21 @@ def main():
         r["outcome"] == "INFRA_ERROR" for r in results
 )
 
-    completed = total - infra_errors
-
-    latencies = [
-    r["latency_ms"]
-    for r in results
-    if r.get("http_status") == 200
-]
-    tool_counts = [r["tool_calls"] for r in results]
+    successful_results = [
+        result for result in results
+        if result.get("http_status") == 200
+    ]
+    latencies = [result["latency_ms"] for result in successful_results]
+    tool_counts = [result["tool_calls"] for result in successful_results]
 
     average_latency = (
-    sum(latencies) / len(latencies)
-    if latencies else 0
-)
-    average_tools = sum(tool_counts) / total if total else 0
+        sum(latencies) / len(latencies)
+        if latencies else 0
+    )
+    average_tools = (
+        sum(tool_counts) / len(tool_counts)
+        if tool_counts else 0
+    )
 
     all_checks = {}
     for result in results:

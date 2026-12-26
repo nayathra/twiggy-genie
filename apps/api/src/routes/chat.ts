@@ -44,6 +44,8 @@ function selectRelevantToolNames(message: string): Set<string> {
   const isAdd = /\b(add|put|include)\b/.test(text) && /\b(cart|basket|dish|item)\b/.test(text);
   const isMenu =
   /\b(menu|dishes|dish|what can i eat|recommend.*eat|recommend.*dish|jain|gluten[- ]free|dairy[- ]free|lactose[- ]free|vegan)\b/.test(text);
+  const isDishRequest =
+    /\b(biryani|paneer|chicken|prawn|shrimp|curry|fried rice|rice|dosa|idli|pizza|burger|noodles|dessert|pasta|sandwich|egg)\b/.test(text);
   const isSearch = /\b(find|search|recommend|suggest|restaurant|restaurants|food|eat)\b/.test(text);
 
   if (isCancel) {
@@ -67,6 +69,11 @@ function selectRelevantToolNames(message: string): Set<string> {
     selected.add("search_restaurants");
     selected.add("get_menu");
   }
+  } else if (isDishRequest) {
+    // A named food request needs restaurant discovery and menu evidence.
+    // It must not add anything to the cart until the user has selected a dish.
+    selected.add("search_restaurants");
+    selected.add("get_menu");
   } else if (isSearch) {
     selected.add("search_restaurants");
   } else {

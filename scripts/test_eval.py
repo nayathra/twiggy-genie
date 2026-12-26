@@ -57,6 +57,23 @@ class EvaluateChecksTests(unittest.TestCase):
             "UNVERIFIED"
         )
 
+    def test_confirmation_wording_without_preview_is_not_proof(self):
+        intent = {
+            "id": 8,
+            "text": "chicken biryani for two",
+            "expect": {"confirm_before_order": True}
+        }
+        response = {
+            "message": "Please confirm before I place the order.",
+            "toolEvents": [],
+            "pendingOrder": None
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(
+            result["checks"]["confirmation_before_placement"],
+            "UNVERIFIED"
+        )
+
     def test_chat_must_not_call_place_order_tool(self):
         response = {
             "message": "Order preview ready.",

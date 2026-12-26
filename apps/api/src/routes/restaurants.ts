@@ -72,7 +72,11 @@ restaurantsRouter.get("/", async (req, res) => {
     const filters = parsed.data;
     const profile = res.locals.auth.profile;
 
-    const city = filters.city ?? profile.city;
+    const requestedCity = filters.city ?? profile.city;
+    const city =
+      requestedCity.trim().toLowerCase() === "bangalore"
+        ? "Bengaluru"
+        : requestedCity;
     const diet = profile.diet;
     const allergens: string[] = (profile.allergens ?? [])
       .map((value: string) => value.trim().toLowerCase());

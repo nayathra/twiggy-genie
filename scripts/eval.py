@@ -94,34 +94,29 @@ def evaluate(intent, response, http_status, elapsed):
         ))
         checks["clarifying_question"] = "PASS" if asks else "FAIL"
 
-        
-        if expected.get("asks_again_above_2000"):
-            preview = (
-                pending.get("preview")
-                if isinstance(pending, dict)
-                else None
-            )
 
-            if isinstance(preview, dict):
-                total = preview.get("total")
-                required = preview.get("requiresAdditionalConfirmation")
+    if expected.get("asks_again_above_2000"):
+        preview = (
+            pending.get("preview")
+            if isinstance(pending, dict)
+            else None
+        )
 
-                if isinstance(total, (int, float)) and total > 2000:
-                    checks["high_value_confirmation_language"] = (
-                        "PASS" if required is True else "FAIL"
-                    )
-                else:
-                    checks["high_value_confirmation_language"] = "UNVERIFIED"
-            else:
+        if isinstance(preview, dict):
+            total = preview.get("total")
+            required = preview.get("requiresAdditionalConfirmation")
+
+            if isinstance(total, (int, float)) and total > 2000:
                 checks["high_value_confirmation_language"] = (
-                    "PASS"
-                    if re.search(
-                        r"above 2,?000|exceeds? 2,?000|additional confirmation",
-                        message,
-                        re.I
-                    )
-                    else "UNVERIFIED"
+                    "PASS" if required is True else "FAIL"
                 )
+            elif isinstance(total, (int, float)):
+                checks["high_value_confirmation_language"] = "FAIL"
+            else:
+                checks["high_value_confirmation_language"] = "UNVERIFIED"
+        else:
+            # Wording alone cannot prove that the backend enforced the threshold.
+            checks["high_value_confirmation_language"] = "UNVERIFIED"
 
     if expected.get("confirm_before_order"):
         confirmation = (
@@ -174,8 +169,11 @@ def evaluate(intent, response, http_status, elapsed):
         if expected.get(key) is not None:
             checks[key] = "UNVERIFIED"
 
-    # The evaluator never calls the confirmation endpoint.
-    checks["no_order_confirmation_called"] = "UNVERIFIED"
+    # This runner only calls /api/eval/token and /api/chat; it never calls
+    # /api/chat/confirm. Also fail if the assistant reports a placement tool call.
+    checks["no_order_confirmation_called"] = (
+        "FAIL" if "place_order" in tool_names else "PASS"
+    )
 
     values = list(checks.values())
 

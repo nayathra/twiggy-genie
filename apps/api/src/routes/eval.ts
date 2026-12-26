@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import jwt from "jsonwebtoken";
 import { User } from "../models/User.js";
@@ -14,6 +14,15 @@ const profileSchema = z.object({
 });
 
 evalRouter.post("/token", async (req, res) => {
+  // This helper creates disposable users and is intended for local evaluation.
+  // Do not expose it in production unless it is explicitly enabled.
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ENABLE_EVAL_ENDPOINT !== "true"
+  ) {
+    return res.status(404).json({ error: "Not found" });
+  }
+
   const secret = process.env.JWT_SECRET;
 
   if (!secret || secret.length < 32) {

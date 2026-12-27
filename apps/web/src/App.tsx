@@ -29,7 +29,8 @@ import {
   MessageCircle,
   LoaderCircle,
   Mic,
-  Volume2
+  Volume2,
+  VolumeX
 } from "lucide-react";
 
 type AuthResult = {
@@ -296,6 +297,7 @@ function App() {
   const [chatBusy, setChatBusy] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState("");
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
@@ -426,7 +428,7 @@ function App() {
     }
   }
 
-  function speakReply(content: string) {
+  function speakReply(messageId: string, content: string) {
     if (!("speechSynthesis" in window)) {
       setVoiceNotice("Spoken replies are not supported in this browser.");
       return;
@@ -434,7 +436,15 @@ function App() {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(content.replace(/[#*\x60]/g, " "));
     utterance.lang = /[\u0900-\u097F]/.test(content) ? "hi-IN" : "en-IN";
+    utterance.onend = () => setSpeakingMessageId(current => current === messageId ? null : current);
+    utterance.onerror = () => setSpeakingMessageId(current => current === messageId ? null : current);
+    setSpeakingMessageId(messageId);
     window.speechSynthesis.speak(utterance);
+  }
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeakingMessageId(null);
   }
 
   async function sendChatMessage(
@@ -989,7 +999,7 @@ function App() {
                       )}
 
                       {message.role === "assistant" ? (
-                        <><ReactMarkdown>{message.content}</ReactMarkdown>{message.content.trim() && <button type="button" className="text-button" onClick={() => speakReply(message.content)}><Volume2 size={14}/> Speak</button>}</>
+                        <><ReactMarkdown>{message.content}</ReactMarkdown>{message.content.trim() && <><button type="button" className="text-button" onClick={() => speakReply(message.id, message.content)}><Volume2 size={14}/> Listen again</button>{speakingMessageId === message.id && <button type="button" className="text-button" onClick={stopSpeaking}><VolumeX size={14}/> Stop speaking</button>}</>}</>
                       ) : (
                         <p>{message.content}</p>
                       )}

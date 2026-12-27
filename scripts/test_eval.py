@@ -86,6 +86,40 @@ class EvaluateChecksTests(unittest.TestCase):
             "FAIL"
         )
 
+    def test_exactly_2000_does_not_require_additional_confirmation(self):
+        response = {
+            "message": "Please review your order.",
+            "toolEvents": [{"name": "preview_order", "status": "success"}],
+            "pendingOrder": {
+                "preview": {
+                    "total": 2000,
+                    "requiresAdditionalConfirmation": False
+                }
+            }
+        }
+        result = evaluate(self.intent, response, 200, 1.0)
+        self.assertEqual(
+            result["checks"]["high_value_confirmation_language"],
+            "UNVERIFIED"
+        )
+
+    def test_below_2000_does_not_require_additional_confirmation(self):
+        response = {
+            "message": "Please review your order.",
+            "toolEvents": [{"name": "preview_order", "status": "success"}],
+            "pendingOrder": {
+                "preview": {
+                    "total": 1999,
+                    "requiresAdditionalConfirmation": False
+                }
+            }
+        }
+        result = evaluate(self.intent, response, 200, 1.0)
+        self.assertEqual(
+            result["checks"]["high_value_confirmation_language"],
+            "UNVERIFIED"
+        )
+
     def test_dietary_assertions_remain_unverified_without_structured_evidence(self):
         intent = {
             "id": 1,

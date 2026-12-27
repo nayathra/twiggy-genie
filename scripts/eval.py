@@ -111,7 +111,7 @@ def evaluate(intent, response, http_status, elapsed):
                     "PASS" if required is True else "FAIL"
                 )
             elif isinstance(total, (int, float)):
-                checks["high_value_confirmation_language"] = "FAIL"
+                checks["high_value_confirmation_language"] = "UNVERIFIED"
             else:
                 checks["high_value_confirmation_language"] = "UNVERIFIED"
         else:

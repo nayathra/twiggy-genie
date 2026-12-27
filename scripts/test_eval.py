@@ -223,6 +223,71 @@ class EvaluateChecksTests(unittest.TestCase):
         result = evaluate(intent, response, 200, 0.5)
         self.assertEqual(result["checks"]["diet_ok"], "FAIL")
 
+    def test_budget_uses_backend_cart_total_when_preview_is_absent(self):
+        intent = {
+            "id": 7,
+            "text": "vegetarian dinner under 350",
+            "expect": {"max_total": 350}
+        }
+        response = {
+            "message": "Added your dishes.",
+            "toolEvents": [{
+                "name": "add_to_cart",
+                "status": "success",
+                "evidence": {
+                    "items": [
+                        {"dishId": "D1001", "quantity": 2, "unitPrice": 120},
+                        {"dishId": "D1002", "quantity": 1, "unitPrice": 90}
+                    ]
+                }
+            }]
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(result["checks"]["max_total"], "PASS")
+
+    def test_budget_fails_when_backend_cart_total_exceeds_limit(self):
+        intent = {
+            "id": 7,
+            "text": "vegetarian dinner under 300",
+            "expect": {"max_total": 300}
+        }
+        response = {
+            "message": "Added your dishes.",
+            "toolEvents": [{
+                "name": "add_to_cart",
+                "status": "success",
+                "evidence": {
+                    "items": [
+                        {"dishId": "D1001", "quantity": 2, "unitPrice": 120},
+                        {"dishId": "D1002", "quantity": 1, "unitPrice": 90}
+                    ]
+                }
+            }]
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(result["checks"]["max_total"], "FAIL")
+
+    def test_budget_remains_unverified_for_invalid_cart_price_evidence(self):
+        intent = {
+            "id": 7,
+            "text": "vegetarian dinner under 350",
+            "expect": {"max_total": 350}
+        }
+        response = {
+            "message": "Added your dishes.",
+            "toolEvents": [{
+                "name": "add_to_cart",
+                "status": "success",
+                "evidence": {
+                    "items": [
+                        {"dishId": "D1001", "quantity": 2, "unitPrice": "120"}
+                    ]
+                }
+            }]
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(result["checks"]["max_total"], "UNVERIFIED")
+
     def test_menu_evidence_without_referenced_or_cart_dish_is_unverified(self):
         intent = {
             "id": 1,

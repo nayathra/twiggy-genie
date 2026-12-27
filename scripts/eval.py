@@ -2,12 +2,13 @@ import argparse
 import json
 import re
 import time
+import os
 import urllib.request
 import urllib.error
 from pathlib import Path
 from datetime import datetime, timezone
 
-BASE_URL = "http://127.0.0.1:4000"
+BASE_URL = os.getenv("TWIGGY_API_BASE_URL", "http://127.0.0.1:4000").rstrip("/")
 DATASET = Path("data/raw/twiggy_genie_v1/intents.json")
 REPORT_DIR = Path("reports")
 
@@ -213,7 +214,15 @@ def main():
         action="store_true",
         help="Run only the first intent for a connectivity check."
     )
+    parser.add_argument(
+        "--intent-id",
+        type=int,
+        help="Run exactly one official intent by its dataset ID."
+    )
     args = parser.parse_args()
+
+    if args.smoke_test and args.intent_id is not None:
+        raise SystemExit("Use either --smoke-test or --intent-id, not both.")
 
     if not args.smoke_test and args.limit < 25:
         raise SystemExit("--limit must be at least 25 for the competition evaluation.")
@@ -232,7 +241,15 @@ def main():
             f"Requested {args.limit} intents, but dataset contains only {len(intents)}."
         )
 
-    selected_intents = intents[:1] if args.smoke_test else intents[:args.limit]
+    if args.intent_id is not None:
+        selected_intents = [
+            intent for intent in intents
+            if intent.get("id") == args.intent_id
+        ]
+        if not selected_intents:
+            raise SystemExit(f"Intent ID {args.intent_id} not found.")
+    else:
+        selected_intents = intents[:1] if args.smoke_test else intents[:args.limit]
 
     print("Twiggy Genie M6 Evaluation")
     print(f"Dataset intents available: {len(intents)}")
@@ -397,7 +414,7 @@ def main():
     )
 
     summary = [
-        "# Twiggy Genie — M6 Evaluation",
+        "# Twiggy Genie â€” M6 Evaluation",
         "",
         f"- Run date: {report['generated_at']}",
         f"- Total intents run: {total}",
@@ -435,7 +452,7 @@ def main():
     for result in results:
         summary.append(
             f"| {result['intent_id']} | {result['outcome']} | "
-            f"{result.get('http_status', '—')} | "
+            f"{result.get('http_status', 'â€”')} | "
             f"{result['latency_ms']} | {result['tool_calls']} |"
         )
 

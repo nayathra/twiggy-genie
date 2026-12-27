@@ -730,7 +730,10 @@ async function createModelTurn(
       if (bufferedText) onText(bufferedText);
       return { ...turn, provider: "Groq" };
     } catch (error) {
-  if (error instanceof NonRetryableProviderError) {
+  if (
+    error instanceof NonRetryableProviderError &&
+    !error.message.includes('"code":"tool_use_failed"')
+  ) {
     throw error;
   }
 

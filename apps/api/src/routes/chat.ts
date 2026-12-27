@@ -37,16 +37,38 @@ const MODEL_ALLOWED_TOOLS = new Set([
 function selectRelevantToolNames(message: string): Set<string> {
   const text = message.toLowerCase();
   const selected = new Set<string>();
-  const isCancel = /\b(cancel|stop)\b.{0,30}\border\b/.test(text);
-  const isTrack = /\b(track|status|where is|where's)\b.{0,30}\border\b/.test(text);
-  const isCheckout = /\b(checkout|order preview|preview order|review order|proceed to checkout|place.*order|order.*now)\b/.test(text);
-  const isCartView = /\b(view|show|check|see|display)\b.{0,30}\b(cart|basket)\b/.test(text);
-  const isAdd = /\b(add|put|include)\b/.test(text) && /\b(cart|basket|dish|item)\b/.test(text);
+  const hasOrder = /\b(order|ord(er)?|booking)\b/.test(text);
+  const isCancel =
+    ( /\b(cancel|stop)\b.{0,30}\border\b/.test(text) ||
+      /\b(order|order ko)\b.{0,20}\b(cancel|radd|band)\b/.test(text) ||
+      /\border\b.{0,20}\b(radd|cancel)\b/.test(text) );
+  const isTrack =
+    /\b(track|status|where is|where's)\b.{0,30}\border\b/.test(text) ||
+    /\border\b.{0,30}\b(kahan|kaha|kab aayega|status)\b/.test(text) ||
+    /\b(order track|status batao|kab tak aayega)\b/.test(text);
+  const isCheckout =
+    /\b(checkout|order preview|preview order|review order|proceed to checkout|place.*order|order.*now)\b/.test(text) ||
+    /\b(order|checkout)\b.{0,30}\b(confirm|place|kar do|karo|bhej do)\b/.test(text) ||
+    /\b(checkout|order)\b.{0,20}\bkarna hai\b/.test(text);
+  const isCartView =
+    /\b(view|show|check|see|display)\b.{0,30}\b(cart|basket)\b/.test(text) ||
+    /\b(cart|basket)\b.{0,20}\b(dikhao|dikha do|batao|show karo)\b/.test(text);
+  const isAdd =
+    (/\b(add|put|include)\b/.test(text) && /\b(cart|basket|dish|item)\b/.test(text)) ||
+    /\b(cart|basket)\b.{0,25}\b(mein|main)\b.{0,20}\b(add|daal|jod)\b/.test(text) ||
+    /\b(add|daal|jod)\b.{0,20}\b(karo|kar do)\b/.test(text);
   const isMenu =
-  /\b(menu|dishes|dish|what can i eat|recommend.*eat|recommend.*dish|jain|gluten[- ]free|dairy[- ]free|lactose[- ]free|vegan)\b/.test(text);
+    /\b(menu|dishes|dish|what can i eat|recommend.*eat|recommend.*dish|jain|gluten[- ]free|dairy[- ]free|lactose[- ]free|vegan)\b/.test(text) ||
+    /\b(menu|khane ko|kya milega|kya hai)\b.{0,25}\b(dikhao|batao|available|hai)?\b/.test(text) ||
+    /\b(jain|shuddh shakahari|gluten free|dairy free)\b/.test(text);
   const isDishRequest =
     /\b(biryani|paneer|chicken|prawn|shrimp|curry|fried rice|rice|dosa|idli|pizza|burger|noodles|dessert|pasta|sandwich|egg)\b/.test(text);
-  const isSearch = /\b(find|search|recommend|suggest|restaurant|restaurants|food|eat)\b/.test(text);
+  const isSearch =
+    /\b(find|search|recommend|suggest|restaurant|restaurants|food|eat)\b/.test(text) ||
+    /\b(restaurant|restaurants|khana|khaana|kuch khane|veg options|non veg|non-veg)\b.{0,35}\b(dikhao|dikhado|dikhaiye|batao|suggest|recommend|chahiye|near me|nearby)\b/.test(text) ||
+    /\b(mujhe|mere liye)\b.{0,35}\b(restaurant|khana|khaana|food)\b/.test(text) ||
+    /\b(veg|non[- ]?veg)\b.{0,25}\b(restaurant|restaurants|options)\b/.test(text) ||
+    /\b(dikhao|dikhado|dikhaiye)\b/.test(text) && /\b(restaurant|khana|khaana|food|veg)\b/.test(text);
 
   if (isCancel) {
     selected.add("cancel_order");
@@ -62,24 +84,21 @@ function selectRelevantToolNames(message: string): Set<string> {
     selected.add("get_menu");
     selected.add("add_to_cart");
     selected.add("view_cart");
- } else if (isMenu) {
-  if (/\bR\d{3}\b/i.test(message)) {
-    selected.add("get_menu");
-  } else {
-    selected.add("search_restaurants");
-    selected.add("get_menu");
-  }
+  } else if (isMenu) {
+    if (/\bR\d{3}\b/i.test(message)) {
+      selected.add("get_menu");
+    } else {
+      selected.add("search_restaurants");
+      selected.add("get_menu");
+    }
   } else if (isDishRequest) {
-    // A named food request needs restaurant discovery and menu evidence.
-    // It must not add anything to the cart until the user has selected a dish.
     selected.add("search_restaurants");
     selected.add("get_menu");
   } else if (isSearch) {
     selected.add("search_restaurants");
-  } else {
-  // General conversation: no restaurant tools unless the request
-  // explicitly matches a food-related intent.
-}
+  } else if (hasOrder) {
+    // Keep generic order-related conversation away from commerce tools.
+  }
   return selected;
 }
 
@@ -1075,23 +1094,28 @@ const handleChat = async (
     const restaurantIdMatch = message.match(/\bR\d{3}\b/i);
     const dishIdMatch = message.match(/\bD\d{4}\b/i);
     const isMenuRequest =
-  Boolean(restaurantIdMatch) &&
-  /\b(menu|dishes|serve|available)\b/i.test(message);
+      Boolean(restaurantIdMatch) &&
+      /\b(menu|dishes|serve|available|dikhao|batao)\b/i.test(message);
 
     const isRestaurantSearchRequest =
-  /\b(find|search|recommend|suggest|restaurants?|places to eat|order something|order food|order a meal)\b/i.test(message) &&
-  !restaurantIdMatch &&
-  !dishIdMatch;
+      (/\b(find|search|recommend|suggest|restaurants?|places to eat|order something|order food|order a meal)\b/i.test(message) ||
+       /\b(restaurant|restaurants|khana|khaana|food|veg options)\b.{0,35}\b(dikhao|dikhado|dikhaiye|batao|suggest|recommend|chahiye)\b/i.test(message) ||
+       /\b(mujhe|mere liye)\b.{0,35}\b(restaurant|khana|khaana|food)\b/i.test(message) ||
+       /\b(dikhao|dikhado|dikhaiye)\b/i.test(message) && /\b(restaurant|khana|khaana|food|veg)\b/i.test(message)) &&
+      !restaurantIdMatch &&
+      !dishIdMatch;
 
     const isAddToCartRequest =
       Boolean(dishIdMatch) &&
-      /\b(add|put|include)\b/i.test(message);
+      /\b(add|put|include|daal|jod)\b/i.test(message);
 
     const isCheckoutRequest =
-      /\b(checkout|order preview|preview order|review order|proceed to checkout|place.*order|order.*now)\b/i.test(message);
-          const isViewCartRequest =
-      /\b(view|show|check|see|display)\b/i.test(message) &&
-      /\b(cart|basket)\b/i.test(message);
+      /\b(checkout|order preview|preview order|review order|proceed to checkout|place.*order|order.*now)\b/i.test(message) ||
+      /\b(order|checkout)\b.{0,30}\b(confirm|place|kar do|karo|bhej do)\b/i.test(message);
+    const isViewCartRequest =
+      (/\b(view|show|check|see|display)\b/i.test(message) &&
+       /\b(cart|basket)\b/i.test(message)) ||
+      /\b(cart|basket)\b.{0,20}\b(dikhao|dikha do|batao)\b/i.test(message);
 
     let deterministicToolName: string | null = null;
     let deterministicToolArgs: JsonRecord = {};

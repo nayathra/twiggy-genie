@@ -96,8 +96,6 @@ function selectRelevantToolNames(message: string): Set<string> {
     selected.add("get_menu");
   } else if (isSearch) {
     selected.add("search_restaurants");
-  } else if (hasOrder) {
-    // Keep generic order-related conversation away from commerce tools.
   }
   return selected;
 }

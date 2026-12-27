@@ -1,10 +1,12 @@
+
+
 # Twiggy Genie
 
 **An MCP-powered AI food ordering platform built for the India AI Open 2026 Round 2 challenge.**
 
-Twiggy Genie allows users to discover restaurants, explore menus, manage their carts and review orders through a natural-language interface. It also exposes the same commerce capabilities as authenticated MCP tools, allowing external AI assistants to interact with the platform.
+Twiggy Genie lets users discover restaurants, explore menus, manage carts and review orders through a natural-language interface. The same commerce capabilities are available as authenticated MCP tools, allowing external AI assistants to interact with the platform.
 
-The main focus of the project is making AI-assisted food ordering useful while keeping important business rules, dietary restrictions and order confirmation under backend control.
+The project focuses on making AI-assisted food ordering practical while keeping business rules, dietary restrictions and order confirmation under backend control.
 
 ## Live Application
 
@@ -15,7 +17,7 @@ The main focus of the project is making AI-assisted food ordering useful while k
 | API Health | https://twiggy-genie-api.onrender.com/health |
 | MCP Endpoint | https://twiggy-genie-api.onrender.com/mcp |
 
-The application is deployed using Render, with MongoDB Atlas as its database.
+The application is deployed on Render, with MongoDB Atlas as its database.
 
 ## Features
 
@@ -23,7 +25,7 @@ The application is deployed using Render, with MongoDB Atlas as its database.
 
 - User registration and login.
 - JWT-based authentication.
-- Individual user profiles containing delivery address, city, dietary preference, allergens and default budget.
+- Individual profiles containing delivery address, city, dietary preference, allergens and default budget.
 - User-specific carts and orders.
 - Authenticated access to commerce and MCP operations.
 
@@ -40,7 +42,7 @@ The Express backend manages the core food-ordering operations.
 - Order tracking and cancellation.
 - Order lifecycle simulation.
 
-The restaurant and dish dataset contains 120 restaurants and 3,000 dishes across six cities.
+The supplied dataset contains 120 restaurants and 3,000 dishes across six cities.
 
 ### 3. Remote MCP Server
 
@@ -48,9 +50,7 @@ Twiggy Genie exposes its commerce functionality through a remote Model Context P
 
 **Endpoint:** `/mcp`
 
-The server supports eight tools:
-
-| Tool | Purpose |
+| MCP Tool | Purpose |
 |---|---|
 | `search_restaurants` | Find restaurants using supported filters |
 | `get_menu` | Retrieve restaurant menus |
@@ -61,15 +61,15 @@ The server supports eight tools:
 | `track_order` | Retrieve order status |
 | `cancel_order` | Cancel an eligible order |
 
-MCP requests use Bearer JWT authentication. The authenticated user identity is validated before the tools access commerce data.
+MCP requests use Bearer JWT authentication. The authenticated user identity is validated before tools access commerce data.
 
-The same tools are used by the Genie web agent and external MCP clients.
+The same commerce tools are used by the Genie web agent and external MCP clients.
 
 ### 4. Genie AI Web Agent
 
 Genie provides a natural-language food-ordering interface built with React.
 
-Users can request food using conversational instructions, for example:
+For example:
 
 > Find something spicy under ₹300, vegetarian, without peanuts, and deliver it within 30 minutes.
 
@@ -85,21 +85,21 @@ The application supports:
 - Order preview before confirmation.
 - English and Hinglish-oriented instructions.
 
-The chat interface uses Groq with Gemini fallback. When a model provider is unavailable or rate-limited, the application can use its offline fallback planner. The fallback is not equivalent to a live LLM-powered conversation.
+The chat integration uses Groq with Gemini fallback. When model providers are unavailable or rate-limited, the application can use an offline fallback planner. This fallback supports basic ordering flows but is not equivalent to a live LLM-powered conversation.
 
 ## Order Safety and Confirmation
 
-Order placement is treated as a separate, controlled operation rather than an ordinary chat action.
+Order placement is treated as a separate operation rather than an ordinary chat action.
 
-The process is:
+The ordering process is:
 
-1. The user requests food.
+1. The user describes what they want.
 2. Genie retrieves restaurant and menu information.
 3. Eligible items are added to the cart.
 4. The backend calculates the order total.
 5. `preview_order` generates a confirmation ID.
 6. The user reviews the order details.
-7. The application requires explicit confirmation before placing the order.
+7. The application requests explicit confirmation before placing the order.
 
 The backend validates:
 
@@ -109,13 +109,13 @@ The backend validates:
 - Single-use confirmation.
 - Additional approval for orders above ₹2,000.
 
-The chat model is not given direct access to the final order-placement operation. This keeps the final transaction behind an application-controlled confirmation boundary.
+The final transaction is controlled through the application's confirmation flow rather than relying solely on model-generated responses.
 
 ## Safety Guardrails
 
-Safety checks are implemented in the backend instead of relying only on instructions given to the LLM.
+Important safety checks are implemented in the backend rather than relying only on instructions given to the LLM.
 
-Implemented protections include:
+The application includes:
 
 - Dietary eligibility validation.
 - Allergen restriction enforcement.
@@ -126,7 +126,7 @@ Implemented protections include:
 - Per-user authentication and data isolation.
 - Treatment of restaurant and menu content as untrusted data.
 
-Restaurant descriptions and retrieved content are treated as data, not instructions. This helps prevent embedded prompt-injection text from overriding the agent's intended behaviour.
+Restaurant descriptions and retrieved content are treated as data, not instructions. This separation helps prevent embedded prompt-injection text from overriding the agent's intended behaviour.
 
 ## Technology Stack
 
@@ -255,7 +255,7 @@ Seed the development database:
 npm run seed
 ```
 
-**Note:** The seed script replaces the `restaurants` and `dishes` collections in the configured database. Use a separate development database and never run this command against production data.
+**Important:** The seed script replaces the `restaurants` and `dishes` collections in the configured database. Use a separate development database and never run this command against production data.
 
 ### Run the Backend
 
@@ -307,7 +307,7 @@ https://twiggy-genie-api.onrender.com/mcp
 
 Configure the client to use Streamable HTTP and provide a valid JWT through the Authorization header:
 
-```text
+```http
 Authorization: Bearer YOUR_TOKEN
 ```
 
@@ -347,7 +347,7 @@ The endpoint is disabled in production unless `ENABLE_EVAL_ENDPOINT=true`. For c
 
 ## Evaluation — M6
 
-Twiggy Genie includes a Python evaluation runner at:
+Twiggy Genie includes a Python evaluation runner:
 
 ```text
 scripts/eval.py
@@ -384,7 +384,7 @@ python scripts/eval.py --limit 25 --delay 10 --retries 2
 python scripts/eval.py --limit 40 --delay 10 --retries 2
 ```
 
-The evaluation results are written to:
+Evaluation results are written to:
 
 ```text
 reports/eval-results.json
@@ -395,11 +395,23 @@ The evaluator distinguishes successful tasks from partial results, failures and 
 
 Model token usage is not currently captured, so the evaluation runner cannot provide a reliable model-cost calculation.
 
-The evaluation process also helped identify the importance of separating agent behaviour from infrastructure and provider availability. In particular, rate limits and HTTP 5xx responses can affect end-to-end results independently of the application's business logic.
+### Evaluation Observations
+
+A limited development evaluation run produced the following observations:
+
+| Intent | Result | Observation |
+|---|---|---|
+| Intent 1 | PASS | Approximately 848 ms, 9 tool calls |
+| Intent 2 | PARTIAL | Approximately 1,705 ms |
+| Intent 3 | INFRASTRUCTURE ERROR | HTTP 502 response; no tool calls completed |
+
+These observations represent a limited run, not a completed 25-intent or 40-intent evaluation.
+
+The evaluation process highlighted the importance of separating agent behaviour from infrastructure and provider availability. Rate limits and HTTP 5xx responses can affect end-to-end results independently of the application's business logic.
 
 ## Testing and Validation
 
-The following checks were completed during development:
+The following development checks were completed:
 
 ```bash
 npm run typecheck
@@ -418,6 +430,31 @@ npm test
 - Python unit tests: 17 passed.
 
 These checks cover compilation and the available unit-test suite. They are separate from the full competition evaluation and live provider testing.
+
+### Live Deployment Checks
+
+The deployed application was manually checked through its web interface.
+
+| Check | Observed result |
+|---|---|
+| Web application loads | Passed |
+| API health endpoint responds with `{"status":"ok"}` | Passed |
+| API root returns `Not Found` | Expected; no root route is defined |
+| MCP endpoint requires authentication | Passed |
+| Demo profile loads | Passed |
+| Restaurant search tool executes | Passed |
+| Peanut-containing dish rejected for a peanut-allergic profile | Passed in the observed scenario |
+| Cart interaction and order preview | Passed |
+| Order preview displays total, delivery estimate and confirmation expiry | Passed |
+| No order appears after declining confirmation | Passed in the observed scenario |
+
+**Limitations observed during live testing:**
+
+- The deployed chat used the offline planner while LLM providers were unavailable.
+- Some alternative dishes did not satisfy the original budget or delivery-time constraints.
+- The visible confirmation flow was tested, but direct backend tests for missing, invalid and expired confirmation IDs remain separate from the UI checks.
+
+These observations are manual deployment checks, not a substitute for the full competition evaluation.
 
 ## Deployment
 
@@ -446,13 +483,11 @@ VITE_API_BASE_URL=https://twiggy-genie-api.onrender.com
 
 The API connects to MongoDB Atlas. Render's outbound IP ranges must be allowed through MongoDB Atlas Network Access.
 
-
-
 ## Engineering Decisions and Trade-offs
 
 ### 1. MCP as the Common Interface
 
-Instead of implementing separate commerce operations for the web agent and external AI assistants, I used MCP as a shared interface. Both clients access the same eight tools, keeping the ordering workflow consistent.
+Instead of implementing separate commerce operations for the web agent and external AI assistants, MCP provides a shared interface. Both clients access the same eight tools, keeping the ordering workflow consistent.
 
 **Trade-off:** MCP introduces additional work around tool schemas, authentication and request handling, but avoids duplicating core business logic across clients.
 
@@ -460,7 +495,7 @@ Instead of implementing separate commerce operations for the web agent and exter
 
 The LLM is responsible for understanding user requests and deciding which tools to use. Critical operations such as dietary validation, allergen checks, price calculation and order placement are handled by the backend.
 
-This separation is important because model instructions alone cannot guarantee that every order follows the application's business rules.
+This separation matters because model instructions alone cannot guarantee that every order follows the application's business rules.
 
 **Trade-off:** More validation logic needs to be maintained in the backend, but important ordering decisions do not depend entirely on model-generated responses.
 
@@ -500,15 +535,15 @@ The M6 evaluation runner distinguishes successful tasks, partial outcomes, failu
 
 **Trade-off:** The evaluator provides useful task-level evidence, but model token usage is not currently captured, so reliable LLM cost measurement is not available.
 
-
 ## Repository
 
 Source code:
 
 https://github.com/nayathra/twiggy-genie
 
-For system components, data flow, authentication boundaries and deployment details, see [ARCHITECTURE.md](ARCHITECTURE.md).
+For system components, data flow, authentication boundaries and deployment details, see [ARCHITECTURE.md](https://github.com/nayathra/twiggy-genie/blob/main/ARCHITECTURE.md).
 
 ---
 
 **Twiggy Genie — Making food ordering accessible through AI assistants while keeping commerce operations safe and controlled.**
+

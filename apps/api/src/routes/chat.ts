@@ -1100,11 +1100,14 @@ const handleChat = async (
     const namedRestaurant = requestedRestaurantName
       ? await Restaurant.findOne({
           name: new RegExp(
-            requestedRestaurantName.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\    const restaurantIdMatch = message.match(/\bR\d{3}\b/i);
-    const dishIdMatch = message.match(/\bD\d{4}\b/i);
+            requestedRestaurantName.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&"),
+            "i"
+          )
+        }).select("id name").lean()
+      : null;
     const isMenuRequest =
-      Boolean(restaurantIdMatch) &&
-      /\b(menu|dishes|serve|available|dikhao|batao)\b/i.test(message);
+      (Boolean(restaurantIdMatch) || Boolean(namedRestaurant)) &&
+      /\b(menu|dishes|dish|serve|available|dikhao|batao)\b/i.test(message);
 
     const isRestaurantSearchRequest ="),
             "i"

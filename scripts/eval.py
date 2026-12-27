@@ -151,9 +151,48 @@ def evaluate(intent, response, http_status, elapsed):
         total = preview.get("total") if isinstance(preview, dict) else None
         maximum = expected.get("max_total")
 
+        # If there is no checkout preview, use the backend-confirmed cart
+        # snapshot. Do not estimate from assistant wording or menu suggestions.
+        if total is None:
+            cart_snapshots = [
+                event.get("evidence", {}).get("items")
+                for event in events
+                if isinstance(event, dict)
+                and event.get("status") == "success"
+                and event.get("name") == "add_to_cart"
+                and isinstance(event.get("evidence"), dict)
+            ]
+            for items in reversed(cart_snapshots):
+                if not isinstance(items, list) or not items:
+                    continue
+                cart_total = 0
+                valid_cart = True
+                for item in items:
+                    if not isinstance(item, dict):
+                        valid_cart = False
+                        break
+                    quantity = item.get("quantity")
+                    unit_price = item.get("unitPrice")
+                    if (
+                        isinstance(quantity, bool)
+                        or not isinstance(quantity, (int, float))
+                        or quantity <= 0
+                        or isinstance(unit_price, bool)
+                        or not isinstance(unit_price, (int, float))
+                        or unit_price < 0
+                    ):
+                        valid_cart = False
+                        break
+                    cart_total += quantity * unit_price
+                if valid_cart:
+                    total = cart_total
+                    break
+
         if (
             isinstance(total, (int, float))
+            and not isinstance(total, bool)
             and isinstance(maximum, (int, float))
+            and not isinstance(maximum, bool)
         ):
             checks["max_total"] = (
                 "PASS" if total <= maximum else "FAIL"

@@ -404,10 +404,9 @@ try {
     body: JSON.stringify({
       model,
       messages,
-      tools,
-      tool_choice: "auto",
+      ...(tools.length > 0 ? { tools, tool_choice: "auto" } : {}),
       ...(provider === "Groq"
-        ? { max_completion_tokens: 1024 }
+        ? { max_completion_tokens: 768 }
         : { max_tokens: 1024 }),
       stream: streaming
     }),
@@ -728,6 +727,14 @@ async function createModelTurn(
   previousGeminiInteractionId?: string
 ): Promise<ModelTurn> {
   let groqError: unknown;
+
+  // Bound retained history to keep Groq prompt size below its free/on-demand TPM ceiling.
+  // Preserve the system instruction and the most recent user/tool turns.
+  if (messages.length > 11) {
+    const system = messages.find(item => item.role === "system");
+    const recent = messages.filter(item => item.role !== "system").slice(-10);
+    messages = system ? [system, ...recent] : recent;
+  }
 
   // A Gemini interaction must continue through its own interaction ID. Do not
   // switch that session back to Groq and lose the native tool-call context.

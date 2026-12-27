@@ -1,7 +1,7 @@
 ﻿import { Router } from "express";
 
 function normalizeAllergen(value: string): string {
-  return value.trim().toLowerCase().replace(/[\\s_-]+/g, "").replace(/s$/, "");
+  return value.trim().toLowerCase().replace(/[\s_-]+/g, "").replace(/s$/, "");
 }
 import { z } from "zod";
 import { Restaurant } from "../models/Restaurant.js";

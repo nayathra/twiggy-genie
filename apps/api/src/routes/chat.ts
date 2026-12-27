@@ -1178,11 +1178,37 @@ if (isRestaurantSearchRequest) {
       const resultText = extractMcpText(toolResult);
       const parsedResult = parseMcpJson(toolResult);
 
+      let evidence: JsonRecord | undefined;
+      if (!toolError && toolName === "get_menu" && isRecord(parsedResult) && Array.isArray(parsedResult.dishes)) {
+        evidence = {
+          totalDishes: parsedResult.totalDishes,
+          eligibleDishes: parsedResult.eligibleDishes,
+          dishes: parsedResult.dishes.filter(isRecord).map(dish => ({
+            id: dish.id,
+            eligible: dish.eligible,
+            veg_type: dish.veg_type,
+            allergens: Array.isArray(dish.allergens) ? dish.allergens : [],
+            jain_friendly: dish.jain_friendly
+          }))
+        };
+      } else if (!toolError && toolName === "add_to_cart" && isRecord(parsedResult) && isRecord(parsedResult.cart)) {
+        const cartItems = Array.isArray(parsedResult.cart.items) ? parsedResult.cart.items : [];
+        evidence = {
+          items: cartItems.filter(isRecord).map(item => ({
+            dishId: item.dishId,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            restaurantId: item.restaurantId
+          }))
+        };
+      }
+
       const toolEvent = {
         name: toolName,
         arguments: deterministicToolArgs,
         status: toolError ? "error" as const : "success" as const,
-        summary: resultText.slice(0, 350)
+        summary: resultText.slice(0, 350),
+        ...(evidence ? { evidence } : {})
       };
       const deterministicToolEvents = [toolEvent];
       if (streaming) {
@@ -1280,6 +1306,21 @@ if (isRestaurantSearchRequest) {
       const menuText = extractMcpText(menuResult);
       const menuError =
         isRecord(menuResult) && menuResult.isError === true;
+      const menuData = parseMcpJson(menuResult);
+      const menuEvidence =
+        !menuError && isRecord(menuData) && Array.isArray(menuData.dishes)
+          ? {
+              totalDishes: menuData.totalDishes,
+              eligibleDishes: menuData.eligibleDishes,
+              dishes: menuData.dishes.filter(isRecord).map(dish => ({
+                id: dish.id,
+                eligible: dish.eligible,
+                veg_type: dish.veg_type,
+                allergens: Array.isArray(dish.allergens) ? dish.allergens : [],
+                jain_friendly: dish.jain_friendly
+              }))
+            }
+          : undefined;
 
       deterministicToolEvents.push({
         name: "get_menu",
@@ -1287,14 +1328,13 @@ if (isRestaurantSearchRequest) {
           restaurantId: restaurantId.toUpperCase()
         },
         status: menuError ? "error" : "success",
-        summary: menuText.slice(0, 350)
+        summary: menuText.slice(0, 350),
+        ...(menuEvidence ? { evidence: menuEvidence } : {})
       });
 
       if (menuError) {
         continue;
       }
-
-      const menuData = parseMcpJson(menuResult);
       if (!isRecord(menuData) || !Array.isArray(menuData.dishes)) {
         continue;
       }
@@ -1482,6 +1522,7 @@ console.log(
       arguments: JsonRecord;
       status: "success" | "error";
       summary: string;
+      evidence?: JsonRecord;
     }> = [];
 
     let deterministicReply: string | null = null;
@@ -1588,11 +1629,37 @@ console.log(
           ? removeConfirmationId(compactResult)
           : compactResult;
         appendToolResult(callId, name, modelResult);
+        let evidence: JsonRecord | undefined;
+        if (!isError && name === "get_menu" && isRecord(parsed) && Array.isArray(parsed.dishes)) {
+          evidence = {
+            totalDishes: parsed.totalDishes,
+            eligibleDishes: parsed.eligibleDishes,
+            dishes: parsed.dishes.filter(isRecord).map(dish => ({
+              id: dish.id,
+              eligible: dish.eligible,
+              veg_type: dish.veg_type,
+              allergens: Array.isArray(dish.allergens) ? dish.allergens : [],
+              jain_friendly: dish.jain_friendly
+            }))
+          };
+        } else if (!isError && name === "add_to_cart" && isRecord(parsed) && isRecord(parsed.cart)) {
+          const cartItems = Array.isArray(parsed.cart.items) ? parsed.cart.items : [];
+          evidence = {
+            items: cartItems.filter(isRecord).map(item => ({
+              dishId: item.dishId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              restaurantId: item.restaurantId
+            }))
+          };
+        }
+
         const toolEvent = {
           name,
           arguments: args,
           status: (isError ? "error" : "success") as "success" | "error",
-          summary: wasCached ? "Repeated identical call reused a previous successful result." : resultText.slice(0, 350)
+          summary: wasCached ? "Repeated identical call reused a previous successful result." : resultText.slice(0, 350),
+          ...(evidence ? { evidence } : {})
         };
         toolEvents.push(toolEvent);
         if (streaming) sendSse(res, "tool_result", toolEvent);

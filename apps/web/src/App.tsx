@@ -27,13 +27,32 @@ import {
   ArrowRight,
   Leaf,
   MessageCircle,
-  LoaderCircle
+  LoaderCircle,
+  Mic,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 
 type AuthResult = {
   token: string;
   email: string;
   profile: UserProfile;
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
 };
 
 type ChatMessage = {
@@ -276,6 +295,10 @@ function App() {
 
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState("");
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
@@ -371,6 +394,59 @@ function App() {
     setToken(result.token);
     setError("");
   }
+  function startVoiceInput() {
+    const speechWindow = window as SpeechWindow;
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceNotice("Voice input is not supported in this browser. Try Chrome or Edge.");
+      return;
+    }
+    if (voiceListening) {
+      recognitionRef.current?.stop();
+      setVoiceListening(false);
+      return;
+    }
+    const recognition = new Recognition();
+    recognition.lang = "hi-IN";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onresult = event => {
+      const transcript = Array.from(event.results).map(result => result[0]?.transcript ?? "").join(" ").trim();
+      if (transcript) setChatInput(previous => previous ? previous + " " + transcript : transcript);
+    };
+    recognition.onerror = () => {
+      setVoiceNotice("Could not capture speech. Please try again or type your request.");
+      setVoiceListening(false);
+    };
+    recognition.onend = () => setVoiceListening(false);
+    recognitionRef.current = recognition;
+    setVoiceNotice("Speak in Hindi, Hinglish or English. Review the text before sending.");
+    setVoiceListening(true);
+    try { recognition.start(); } catch {
+      setVoiceListening(false);
+      setVoiceNotice("Microphone could not start. Check browser microphone permission.");
+    }
+  }
+
+  function speakReply(messageId: string, content: string) {
+    if (!("speechSynthesis" in window)) {
+      setVoiceNotice("Spoken replies are not supported in this browser.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(content.replace(/[#*\x60]/g, " "));
+    utterance.lang = /[\u0900-\u097F]/.test(content) ? "hi-IN" : "en-IN";
+    utterance.onend = () => setSpeakingMessageId(current => current === messageId ? null : current);
+    utterance.onerror = () => setSpeakingMessageId(current => current === messageId ? null : current);
+    setSpeakingMessageId(messageId);
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpeakingMessageId(null);
+  }
+
   async function sendChatMessage(
     event?: FormEvent<HTMLFormElement>,
     overrideMessage?: string
@@ -923,7 +999,7 @@ function App() {
                       )}
 
                       {message.role === "assistant" ? (
-                        <ReactMarkdown>{message.content}</ReactMarkdown>
+                        <><ReactMarkdown>{message.content}</ReactMarkdown>{message.content.trim() && <><button type="button" className="text-button" onClick={() => speakReply(message.id, message.content)}><Volume2 size={14}/> Listen again</button>{speakingMessageId === message.id && <button type="button" className="text-button" onClick={stopSpeaking}><VolumeX size={14}/> Stop speaking</button>}</>}</>
                       ) : (
                         <p>{message.content}</p>
                       )}
@@ -1068,7 +1144,9 @@ function App() {
                 </button>
               </div>
 
+              {voiceNotice && <p className="genie-chat-note">{voiceNotice}</p>}
               <form className="genie-chat-form" onSubmit={sendChatMessage}>
+                <button type="button" className="text-button" onClick={startVoiceInput} disabled={chatBusy} aria-label={voiceListening ? "Stop voice input" : "Start voice input"}><Mic size={18}/>{voiceListening ? "Listening…" : "Speak"}</button>
                 <textarea
                   rows={2}
                   value={chatInput}

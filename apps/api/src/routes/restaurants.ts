@@ -1,4 +1,8 @@
 ﻿import { Router } from "express";
+
+function normalizeAllergen(value: string): string {
+  return value.trim().toLowerCase().replace(/[\s_-]+/g, "").replace(/s$/, "");
+}
 import { z } from "zod";
 import { Restaurant } from "../models/Restaurant.js";
 import { Dish } from "../models/Dish.js";
@@ -72,7 +76,11 @@ restaurantsRouter.get("/", async (req, res) => {
     const filters = parsed.data;
     const profile = res.locals.auth.profile;
 
-    const city = filters.city ?? profile.city;
+    const requestedCity = filters.city ?? profile.city;
+    const city =
+      requestedCity.trim().toLowerCase() === "bangalore"
+        ? "Bengaluru"
+        : requestedCity;
     const diet = profile.diet;
     const allergens: string[] = (profile.allergens ?? [])
       .map((value: string) => value.trim().toLowerCase());
@@ -219,7 +227,7 @@ restaurantsRouter.get("/:restaurantId/menu", async (req, res) => {
 
     const profile = res.locals.auth.profile;
     const allergens: string[] = (profile.allergens ?? [])
-      .map((value: string) => value.toLowerCase());
+      .map((value: string) => normalizeAllergen(value));
 
     const dishes = await Dish.find({
       restaurant_id: restaurant.id
@@ -236,7 +244,7 @@ restaurantsRouter.get("/:restaurantId/menu", async (req, res) => {
               : true;
 
       const conflictingAllergens = dish.allergens.filter(
-        allergen => allergens.includes(allergen.toLowerCase())
+        allergen => allergens.includes(normalizeAllergen(allergen))
       );
 
       return {

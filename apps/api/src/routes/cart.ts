@@ -56,6 +56,10 @@ async function getOrCreateCart(userId: string) {
   }
 }
 
+function normalizeAllergen(value: string): string {
+  return value.trim().toLowerCase().replace(/[\s_-]+/g, "").replace(/s$/, "");
+}
+
 // Recheck dietary and allergen restrictions on every cart mutation.
 function validateDishForProfile(
   dish: {
@@ -79,11 +83,11 @@ function validateDishForProfile(
   }
 
   const restrictedAllergens = new Set(
-    (profile.allergens ?? []).map(item => item.trim().toLowerCase())
+    (profile.allergens ?? []).map(normalizeAllergen)
   );
 
   const conflicts = dish.allergens.filter(item =>
-    restrictedAllergens.has(item.trim().toLowerCase())
+    restrictedAllergens.has(normalizeAllergen(item))
   );
 
   if (conflicts.length > 0) {

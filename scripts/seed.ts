@@ -1,4 +1,4 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 import mongoose from "mongoose";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -52,9 +52,16 @@ async function readDataset<T>(file: string): Promise<T[]> {
 
 async function seed(): Promise<void> {
   const uri = process.env.MONGODB_URI;
+  const databaseName = process.env.MONGODB_DATABASE?.trim();
 
   if (!uri) {
     throw new Error("MONGODB_URI is missing");
+  }
+
+  if (!databaseName) {
+    throw new Error(
+      "MONGODB_DATABASE is missing. Set it explicitly to avoid seeding the wrong database."
+    );
   }
 
   const [restaurants, dishes] = await Promise.all([
@@ -87,7 +94,7 @@ async function seed(): Promise<void> {
   }
 
   await mongoose.connect(uri, {
-    dbName: "twiggy_genie",
+    dbName: databaseName,
     serverSelectionTimeoutMS: 10000
   });
 
@@ -115,7 +122,7 @@ async function seed(): Promise<void> {
     console.log(`Restaurants imported: ${restaurants.length}`);
     console.log(`Dishes imported: ${dishes.length}`);
     console.log("Original dataset IDs preserved.");
-    console.log("Database: twiggy_genie");
+    console.log(`Database: ${databaseName}`);
   } finally {
     await mongoose.disconnect();
   }

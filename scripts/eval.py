@@ -189,7 +189,7 @@ def evaluate(intent, response, http_status, elapsed):
 
     # If the user has not added anything yet, evaluate only dishes the
     # assistant actually surfaced by ID and that came from a fetched menu.
-    referenced_ids = set(re.findall(r"\\bD\\d{4}\\b", message, re.I))
+    referenced_ids = set(re.findall(r"\bD\d{4}\b", message, re.I))
     selected_ids = {
         item["dishId"] for item in selected_items
     } or referenced_ids

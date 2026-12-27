@@ -70,6 +70,31 @@ The chat agent is not given the `place_order` tool. A separate authenticated con
    npm run web:dev
    ```
 
+## Automated test token and MCP client
+
+For the competition harness, create a fresh evaluation user:
+
+```bash
+curl -X POST http://127.0.0.1:4000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+The response is `{"token":"..."}`. Keep the token private. Use it as the Bearer token when connecting an MCP client to `https://YOUR_API_HOST/mcp` (or the local `http://127.0.0.1:4000/mcp` during development). In MCP Inspector, choose Streamable HTTP, enter the MCP URL, and configure an Authorization header with `Bearer YOUR_TOKEN`. The MCP server validates the JWT and user record on each authenticated request.
+
+The evaluation-token endpoint is intentionally disabled in production unless `ENABLE_EVAL_ENDPOINT=true`; do not enable it on a public production deployment just to expose test credentials. Provide the competition harness with a controlled evaluation environment instead.
+
+## Deployment checklist
+
+- Deploy the API and MCP endpoint over HTTPS with a dedicated MongoDB database.
+- Set `MONGODB_URI`, `MONGODB_DATABASE`, `JWT_SECRET`, provider keys, `PORT`, and `MCP_ALLOWED_HOSTS` in the hosting provider's secret/environment settings.
+- Set `INTERNAL_API_BASE_URL` when MCP handlers call a separately hosted API.
+- Set the web client's API origin and restrict CORS to the web origin.
+- Keep `ENABLE_EVAL_ENDPOINT` disabled on production.
+- Verify `/health`, MCP authentication, `tools/list`, and read-only restaurant/menu calls after deployment.
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for component boundaries and deployment topology.
+
 ## Validation commands
 
 ```powershell

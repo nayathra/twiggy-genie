@@ -1,9 +1,11 @@
-﻿import { defineConfig } from "vite";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
 const webRoot = fileURLToPath(new URL(".", import.meta.url));
+const apiProxyTarget =
+  process.env.TWIGGY_API_PROXY_TARGET || "http://127.0.0.1:4000";
 
 export default defineConfig({
   root: webRoot,
@@ -14,11 +16,11 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:4000",
+        target: apiProxyTarget,
         changeOrigin: true
       },
       "/health": {
-        target: "http://127.0.0.1:4000",
+        target: apiProxyTarget,
         changeOrigin: true
       }
     }

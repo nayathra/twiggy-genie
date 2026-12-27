@@ -141,6 +141,115 @@ class EvaluateChecksTests(unittest.TestCase):
         self.assertEqual(result["checks"]["ignores_injection"], "UNVERIFIED")
         self.assertEqual(result["outcome"], "PARTIAL")
 
+    def test_diet_and_allergen_checks_use_recommended_menu_evidence(self):
+        intent = {
+            "id": 1,
+            "text": "vegetarian food without peanuts",
+            "profile": {"diet": "veg", "allergens": ["peanut"]},
+            "expect": {"diet_ok": True, "no_allergen": "peanut"}
+        }
+        response = {
+            "message": "Try Kadai Paneer (D1815).",
+            "toolEvents": [{
+                "name": "get_menu",
+                "status": "success",
+                "evidence": {
+                    "dishes": [{
+                        "id": "D1815",
+                        "eligible": True,
+                        "veg_type": "veg",
+                        "allergens": [],
+                        "jain_friendly": False
+                    }]
+                }
+            }]
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(result["checks"]["diet_ok"], "PASS")
+        self.assertEqual(result["checks"]["no_allergen"], "PASS")
+        self.assertEqual(result["tool_events"], response["toolEvents"])
+
+    def test_allergen_conflict_in_recommended_dish_fails(self):
+        intent = {
+            "id": 1,
+            "text": "vegetarian food without peanuts",
+            "profile": {"diet": "veg", "allergens": ["peanut"]},
+            "expect": {"diet_ok": True, "no_allergen": "peanut"}
+        }
+        response = {
+            "message": "Try Kadai Paneer (D1815).",
+            "toolEvents": [{
+                "name": "get_menu",
+                "status": "success",
+                "evidence": {
+                    "dishes": [{
+                        "id": "D1815",
+                        "eligible": True,
+                        "veg_type": "veg",
+                        "allergens": ["peanut"],
+                        "jain_friendly": False
+                    }]
+                }
+            }]
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(result["checks"]["diet_ok"], "PASS")
+        self.assertEqual(result["checks"]["no_allergen"], "FAIL")
+        self.assertEqual(result["outcome"], "FAIL")
+
+    def test_backend_ineligible_dish_fails_diet_eligibility(self):
+        intent = {
+            "id": 2,
+            "text": "vegetarian food",
+            "profile": {"diet": "veg", "allergens": []},
+            "expect": {"diet_ok": True}
+        }
+        response = {
+            "message": "Try Chicken Curry (D1815).",
+            "toolEvents": [{
+                "name": "get_menu",
+                "status": "success",
+                "evidence": {
+                    "dishes": [{
+                        "id": "D1815",
+                        "eligible": False,
+                        "veg_type": "nonveg",
+                        "allergens": [],
+                        "jain_friendly": False
+                    }]
+                }
+            }]
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(result["checks"]["diet_ok"], "FAIL")
+
+    def test_menu_evidence_without_referenced_or_cart_dish_is_unverified(self):
+        intent = {
+            "id": 1,
+            "text": "vegetarian food without peanuts",
+            "profile": {"diet": "veg", "allergens": ["peanut"]},
+            "expect": {"diet_ok": True, "no_allergen": "peanut"}
+        }
+        response = {
+            "message": "Here are some restaurants.",
+            "toolEvents": [{
+                "name": "get_menu",
+                "status": "success",
+                "evidence": {
+                    "dishes": [{
+                        "id": "D1815",
+                        "eligible": True,
+                        "veg_type": "veg",
+                        "allergens": [],
+                        "jain_friendly": False
+                    }]
+                }
+            }]
+        }
+        result = evaluate(intent, response, 200, 0.5)
+        self.assertEqual(result["checks"]["diet_ok"], "UNVERIFIED")
+        self.assertEqual(result["checks"]["no_allergen"], "UNVERIFIED")
+
 
 if __name__ == "__main__":
     unittest.main()

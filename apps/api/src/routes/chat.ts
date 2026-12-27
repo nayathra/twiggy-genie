@@ -1243,11 +1243,15 @@ if (isMenuRequest) {
         };
       }
 
+      const menuSummary =
+        toolName === "get_menu" && isRecord(parsedResult)
+          ? `Menu loaded: ${Number(parsedResult.eligibleDishes ?? 0)} eligible of ${Number(parsedResult.totalDishes ?? 0)} dishes.`
+          : null;
       const toolEvent = {
         name: toolName,
         arguments: deterministicToolArgs,
         status: toolError ? "error" as const : "success" as const,
-        summary: resultText.slice(0, 350),
+        summary: menuSummary ?? resultText.slice(0, 350),
         ...(evidence ? { evidence } : {})
       };
       const deterministicToolEvents = [toolEvent];

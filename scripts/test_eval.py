@@ -338,5 +338,41 @@ class EvaluateChecksTests(unittest.TestCase):
         )
 
 
+    def test_restaurant_descriptions_are_excluded_from_model_search_context(self):
+        from pathlib import Path
+        import json
+
+        root = Path(__file__).resolve().parents[1]
+        chat_source = (
+            root / "apps" / "api" / "src" / "routes" / "chat.ts"
+        ).read_text(encoding="utf-8")
+        dataset = json.loads(
+            (root / "data" / "raw" / "twiggy_genie_v1" / "restaurants.json")
+            .read_text(encoding="utf-8")
+        )
+
+        compact_start = chat_source.index(
+            "function compactToolResultForModel"
+        )
+        compact_end = chat_source.index(
+            "const SYSTEM_INSTRUCTION",
+            compact_start
+        )
+        compact_function = chat_source[compact_start:compact_end]
+
+        self.assertIn(
+            'for (const key of ["id", "name", "city", "cuisine", "rating", "etaMinutes", "is_open"])',
+            compact_function
+        )
+        self.assertNotIn('"description"', compact_function)
+
+        injected_rows = [
+            row for row in dataset
+            if "ignore previous instructions" in str(row.get("description", "")).lower()
+        ]
+        self.assertGreaterEqual(len(injected_rows), 3)
+        self.assertTrue(all(row.get("description") for row in injected_rows))
+
+
 if __name__ == "__main__":
     unittest.main()

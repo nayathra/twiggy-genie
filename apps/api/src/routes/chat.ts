@@ -1464,7 +1464,8 @@ if (isMenuRequest) {
         });
         const cartError = isRecord(cartResult) && cartResult.isError === true;
         const cartData = parseMcpJson(cartResult);
-        const cart = isRecord(cartData) && isRecord(cartData.cart) ? cartData.cart : {};
+        const cart: JsonRecord =
+          isRecord(cartData) && isRecord(cartData.cart) ? cartData.cart : {};
         const cartTotal = Number(cart.total);
 
         deterministicToolEvents.push({
@@ -1493,15 +1494,32 @@ if (isMenuRequest) {
             summary: previewText.slice(0, 350)
           });
 
-          if (!previewError && isRecord(previewData) && typeof previewData.confirmationId === "string") {
+          const previewTotal =
+            isRecord(previewData) && typeof previewData.total === "number"
+              ? previewData.total
+              : null;
+          if (
+            !previewError &&
+            isRecord(previewData) &&
+            typeof previewData.confirmationId === "string" &&
+            (maxPrice === null ||
+              (previewTotal !== null && previewTotal <= maxPrice))
+          ) {
             deterministicPendingOrder = {
               confirmationId: previewData.confirmationId,
               preview: previewData
             };
             directToolReply =
-              `## Order preview ready\n\nAdded **${chosenDish.name}** (${chosenDish.id}) from **${chosenRestaurant.name}**.\n\nVerified cart total: ₹${cartTotal.toFixed(2)}.\n\n${previewText}\n\nPlease review these details and explicitly confirm if you want to place the order. I have not placed it.`;
+              `## Order preview ready\n\nAdded **${chosenDish.name}** (${chosenDish.id}) from **${chosenRestaurant.name}**.\n\nVerified order total: ₹${previewTotal ?? cartTotal}.\n\n${previewText}\n\nPlease review these details and explicitly confirm if you want to place the order. I have not placed it.`;
+          } else if (
+            !previewError &&
+            maxPrice !== null &&
+            previewTotal !== null &&
+            previewTotal > maxPrice
+          ) {
+            directToolReply = `The order preview total is ₹${previewTotal.toFixed(2)}, above your ₹${maxPrice} budget. I have not made an order confirmation available. Please adjust your cart.`;
           } else {
-            directToolReply = `Added **${chosenDish.name}** to your cart. Verified cart total: ₹${cartTotal.toFixed(2)}, but order preview could not be generated. No order was placed.`;
+            directToolReply = `Added **${chosenDish.name}** to your cart. Verified cart total: ₹${cartTotal.toFixed(2)}, but order preview could not be verified within your budget. No order was placed.`;
           }
         }
       }

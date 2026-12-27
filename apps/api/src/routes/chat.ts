@@ -37,7 +37,6 @@ const MODEL_ALLOWED_TOOLS = new Set([
 function selectRelevantToolNames(message: string): Set<string> {
   const text = message.toLowerCase();
   const selected = new Set<string>();
-  const hasOrder = /\b(order|ord(er)?|booking)\b/.test(text);
   const isCancel =
     ( /\b(cancel|stop)\b.{0,30}\border\b/.test(text) ||
       /\b(order|order ko)\b.{0,20}\b(cancel|radd|band)\b/.test(text) ||
@@ -1138,8 +1137,12 @@ if (isRestaurantSearchRequest) {
   const wantsVeg =
     !wantsNonVeg && /\b(veg|vegetarian)\b/i.test(message);
 
+  const requestedCity = message.match(
+    /\b(Bengaluru|Chennai|Delhi|Hyderabad|Mumbai|Pune)\b/i
+  )?.[0];
+
   deterministicToolArgs = {
-    city: authenticatedProfile.city,
+    city: requestedCity ?? authenticatedProfile.city,
     limit: 10,
     ...(priceMatch
       ? { maxPrice: Number(priceMatch[1]) }

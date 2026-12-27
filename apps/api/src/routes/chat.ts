@@ -1570,15 +1570,16 @@ if (isMenuRequest) {
           "\n```";
       }
 
-      const deterministicPendingOrder =
+      if (
         toolName === "preview_order" &&
         isRecord(parsedResult) &&
         typeof parsedResult.confirmationId === "string"
-          ? {
-              confirmationId: parsedResult.confirmationId,
-              preview: parsedResult
-            }
-          : (typeof deterministicPendingOrder !== "undefined" ? deterministicPendingOrder : null);
+      ) {
+        deterministicPendingOrder = {
+          confirmationId: parsedResult.confirmationId,
+          preview: parsedResult
+        };
+      }
 
       sessions.delete(sessionKey);
 

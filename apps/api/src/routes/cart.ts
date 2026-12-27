@@ -57,7 +57,7 @@ async function getOrCreateCart(userId: string) {
 }
 
 function normalizeAllergen(value: string): string {
-  return value.trim().toLowerCase().replace(/[\\s_-]+/g, "").replace(/s$/, "");
+  return value.trim().toLowerCase().replace(/[\s_-]+/g, "").replace(/s$/, "");
 }
 
 // Recheck dietary and allergen restrictions on every cart mutation.

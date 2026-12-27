@@ -1432,8 +1432,12 @@ if (isMenuRequest) {
           ? data.dishes.filter(isRecord)
           : [];
 
-        const wantsNonVeg =
+        const mentionsNonVeg =
           /\b(non[- ]?veg|non[- ]?vegetarian)\b/i.test(message);
+        const excludesNonVeg =
+          mentionsNonVeg &&
+          /\b(exclude|excluded|excluding|avoid|skip|without|don't show|do not show|remove|mat dikhao|nahi chahiye)\b/i.test(message);
+        const wantsNonVeg = mentionsNonVeg && !excludesNonVeg;
         const wantsVeg =
           !wantsNonVeg && /\b(veg|vegetarian)\b/i.test(message);
 

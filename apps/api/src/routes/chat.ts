@@ -6,6 +6,7 @@ import {
   StreamableHTTPClientTransport
 } from "@modelcontextprotocol/client";
 import { requireAuth } from "../middleware/auth.js";
+import { Restaurant } from "../models/Restaurant.js";
 
 const chatRouter = Router();
 
@@ -1092,9 +1093,27 @@ const handleChat = async (
 
     const restaurantIdMatch = message.match(/\bR\d{3}\b/i);
     const dishIdMatch = message.match(/\bD\d{4}\b/i);
+    const menuNameMatch = message.match(/\b(.+?)\s+(?:ka|ke|ki)\s+menu\b/i);
+    const requestedRestaurantName = menuNameMatch?.[1]
+      ?.replace(/^(?:please|genie|mujhe|show|open)\s+/i, "")
+      .trim();
+    const namedRestaurant = requestedRestaurantName
+      ? await Restaurant.findOne({
+          name: new RegExp(
+            requestedRestaurantName.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\    const restaurantIdMatch = message.match(/\bR\d{3}\b/i);
+    const dishIdMatch = message.match(/\bD\d{4}\b/i);
     const isMenuRequest =
       Boolean(restaurantIdMatch) &&
       /\b(menu|dishes|serve|available|dikhao|batao)\b/i.test(message);
+
+    const isRestaurantSearchRequest ="),
+            "i"
+          )
+        }).select("id name").lean()
+      : null;
+    const isMenuRequest =
+      (Boolean(restaurantIdMatch) || Boolean(namedRestaurant)) &&
+      /\b(menu|dishes|dish|serve|available|dikhao|batao)\b/i.test(message);
 
     const isRestaurantSearchRequest =
       (/\b(find|search|recommend|suggest|restaurants?|places to eat|order something|order food|order a meal)\b/i.test(message) ||
@@ -1120,7 +1139,12 @@ const handleChat = async (
     let deterministicToolArgs: JsonRecord = {};
 
     
-if (isRestaurantSearchRequest) {
+if (isMenuRequest) {
+  deterministicToolName = "get_menu";
+  deterministicToolArgs = {
+    restaurantId: restaurantIdMatch?.[0].toUpperCase() ?? namedRestaurant!.id
+  };
+} else if (isRestaurantSearchRequest) {
   deterministicToolName = "search_restaurants";
 
   const priceMatch = message.match(
@@ -1161,11 +1185,6 @@ if (isRestaurantSearchRequest) {
 } else if (isCheckoutRequest) {
       deterministicToolName = "preview_order";
       deterministicToolArgs = {};
-    } else if (isMenuRequest) {
-      deterministicToolName = "get_menu";
-      deterministicToolArgs = {
-        restaurantId: restaurantIdMatch![0].toUpperCase()
-      };
     } else if (isAddToCartRequest) {
       deterministicToolName = "add_to_cart";
 

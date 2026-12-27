@@ -1285,6 +1285,7 @@ if (isMenuRequest) {
       }
 
       let directToolReply = "";
+      let deterministicPendingOrder: { confirmationId: string; preview: JsonRecord } | null = null;
       if (toolName === "search_restaurants") {
   const data = isRecord(parsedResult) ? parsedResult : {};
 
@@ -1418,17 +1419,103 @@ if (isMenuRequest) {
       }
     }
 
-    directToolReply =
-      matchingRestaurants.length === 0
-        ? "I couldn't find any verified eligible spicy dishes matching your requirements in the restaurants inspected. Try changing your criteria."
-        : "## Restaurants with matching spicy dishes\n\n" +
-          matchingRestaurants.map(restaurant =>
-            `### ${restaurant.name} (${restaurant.id})\n` +
-            `Rating: ${restaurant.rating} · ETA: ${restaurant.eta} min\n\n` +
-            restaurant.dishes.map(dish =>
-              `- **${dish.name}** (${dish.id}) — ₹${dish.price}, spice level ${dish.spiceLevel}/5`
-            ).join("\n")
-          ).join("\n\n");
+    const explicitOrderRequest =
+      /\b(order something|order food|order a meal|order me food|khana order|khaana order)\b/i.test(message);
+
+    if (matchingRestaurants.length === 0) {
+      directToolReply = "I couldn't find any verified eligible spicy dishes matching your requirements in the restaurants inspected. Try changing your criteria.";
+    } else if (explicitOrderRequest) {
+      const chosenRestaurant = matchingRestaurants[0];
+      const chosenDish = chosenRestaurant.dishes[0];
+
+      const addResult = await mcp.callTool({
+        name: "add_to_cart",
+        arguments: { dishId: chosenDish.id, quantity: 1 }
+      });
+      const addError = isRecord(addResult) && addResult.isError === true;
+      const addData = parseMcpJson(addResult);
+      const addText = extractMcpText(addResult);
+
+      deterministicToolEvents.push({
+        name: "add_to_cart",
+        arguments: { dishId: chosenDish.id, quantity: 1 },
+        status: addError ? "error" : "success",
+        summary: addText.slice(0, 350),
+        ...(!addError && isRecord(addData) && isRecord(addData.cart)
+          ? { evidence: {
+              items: (Array.isArray(addData.cart.items) ? addData.cart.items : [])
+                .filter(isRecord)
+                .map(item => ({
+                  dishId: item.dishId,
+                  quantity: item.quantity,
+                  unitPrice: item.unitPrice,
+                  restaurantId: item.restaurantId
+                }))
+            } }
+          : {})
+      });
+
+      if (addError) {
+        directToolReply = "I found a matching dish, but couldn't add it to your cart: " + addText;
+      } else {
+        const cartResult = await mcp.callTool({
+          name: "view_cart",
+          arguments: {}
+        });
+        const cartError = isRecord(cartResult) && cartResult.isError === true;
+        const cartData = parseMcpJson(cartResult);
+        const cart = isRecord(cartData) && isRecord(cartData.cart) ? cartData.cart : {};
+        const cartTotal = Number(cart.total);
+
+        deterministicToolEvents.push({
+          name: "view_cart",
+          arguments: {},
+          status: cartError ? "error" : "success",
+          summary: extractMcpText(cartResult).slice(0, 350)
+        });
+
+        if (cartError || !Number.isFinite(cartTotal)) {
+          directToolReply = `Added **${chosenDish.name}** (${chosenDish.id}) to your cart, but couldn't verify the final cart total. Please review your cart before checkout.`;
+        } else if (maxPrice !== null && cartTotal > maxPrice) {
+          directToolReply = `Added **${chosenDish.name}** (${chosenDish.id}) to your cart, but the current cart total is ₹${cartTotal.toFixed(2)}, above your ₹${maxPrice} budget. I have not generated an order preview. Please review or adjust your cart.`;
+        } else {
+          const previewResult = await mcp.callTool({
+            name: "preview_order",
+            arguments: {}
+          });
+          const previewError = isRecord(previewResult) && previewResult.isError === true;
+          const previewData = parseMcpJson(previewResult);
+          const previewText = extractMcpText(previewResult);
+          deterministicToolEvents.push({
+            name: "preview_order",
+            arguments: {},
+            status: previewError ? "error" : "success",
+            summary: previewText.slice(0, 350)
+          });
+
+          if (!previewError && isRecord(previewData) && typeof previewData.confirmationId === "string") {
+            deterministicPendingOrder = {
+              confirmationId: previewData.confirmationId,
+              preview: previewData
+            };
+            directToolReply =
+              `## Order preview ready\n\nAdded **${chosenDish.name}** (${chosenDish.id}) from **${chosenRestaurant.name}**.\n\nVerified cart total: ₹${cartTotal.toFixed(2)}.\n\n${previewText}\n\nPlease review these details and explicitly confirm if you want to place the order. I have not placed it.`;
+          } else {
+            directToolReply = `Added **${chosenDish.name}** to your cart. Verified cart total: ₹${cartTotal.toFixed(2)}, but order preview could not be generated. No order was placed.`;
+          }
+        }
+      }
+    } else {
+      directToolReply =
+        "## Restaurants with matching spicy dishes\n\n" +
+        matchingRestaurants.map(restaurant =>
+          `### ${restaurant.name} (${restaurant.id})\n` +
+          `Rating: ${restaurant.rating} · ETA: ${restaurant.eta} min\n\n` +
+          restaurant.dishes.map(dish =>
+            `- **${dish.name}** (${dish.id}) — ₹${dish.price}, spice level ${dish.spiceLevel}/5`
+          ).join("\n")
+        ).join("\n\n");
+    }
   }
 } else if (toolName === "get_menu") {
         const data = isRecord(parsedResult) ? parsedResult : {};
@@ -1491,7 +1578,7 @@ if (isMenuRequest) {
               confirmationId: parsedResult.confirmationId,
               preview: parsedResult
             }
-          : null;
+          : (typeof deterministicPendingOrder !== "undefined" ? deterministicPendingOrder : null);
 
       sessions.delete(sessionKey);
 

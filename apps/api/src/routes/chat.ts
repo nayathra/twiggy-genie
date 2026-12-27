@@ -1109,15 +1109,6 @@ const handleChat = async (
       (Boolean(restaurantIdMatch) || Boolean(namedRestaurant)) &&
       /\b(menu|dishes|dish|serve|available|dikhao|batao)\b/i.test(message);
 
-    const isRestaurantSearchRequest ="),
-            "i"
-          )
-        }).select("id name").lean()
-      : null;
-    const isMenuRequest =
-      (Boolean(restaurantIdMatch) || Boolean(namedRestaurant)) &&
-      /\b(menu|dishes|dish|serve|available|dikhao|batao)\b/i.test(message);
-
     const isRestaurantSearchRequest =
       (/\b(find|search|recommend|suggest|restaurants?|places to eat|order something|order food|order a meal)\b/i.test(message) ||
        /\b(restaurant|restaurants|khana|khaana|food|veg options)\b.{0,35}\b(dikhao|dikhado|dikhaiye|batao|suggest|recommend|chahiye)\b/i.test(message) ||
